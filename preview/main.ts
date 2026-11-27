@@ -3,6 +3,17 @@ import { normalizeConfig } from "../src/config"
 import { createStage } from "../src/gui/stargate/stage"
 
 const params = new URLSearchParams(location.search)
+
+// A fixed seed makes every headless frame show the same scene: the star field,
+// the gas and the random strike point all line up across separate screenshots.
+if (params.has("seed")) {
+  let state = Number(params.get("seed")) >>> 0
+  Math.random = () => {
+    state = (Math.imul(state, 1664525) + 1013904223) >>> 0
+    return state / 4294967296
+  }
+}
+
 const config = normalizeConfig(rawConfig)
 
 // Tuning overrides for headless screenshots.

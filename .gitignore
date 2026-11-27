@@ -4,3 +4,5 @@ preview/vite.log
 *.local
 .DS_Store
 Thumbs.db
+preview/frames/
+preview/demo.html

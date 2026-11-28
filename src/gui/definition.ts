@@ -13,6 +13,7 @@ export const definition = Plugin.define({
       "toast.noSession": "Open a session to show the stargate",
       "window.close": "Close",
       "window.settings": "Settings",
+      "window.resize": "Resize",
     },
     ru: {
       "command.open": "Открыть 2D stargate",
@@ -21,6 +22,7 @@ export const definition = Plugin.define({
       "toast.noSession": "Откройте сессию, чтобы показать stargate",
       "window.close": "Закрыть",
       "window.settings": "Настройки",
+      "window.resize": "Изменить размер",
     },
   },
 })

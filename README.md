@@ -20,8 +20,8 @@ restart the app. No build step or dependencies are needed.
 ## Use
 
 - `mod+shift+alt+d` or the command palette → **Open 2D stargate**
-- Drag the window from any empty spot; `Esc` or `×` closes it.
-- `⚙` opens live settings; `A` fires random test beams.
+- Drag the window from any empty spot; resize it from the bottom-right corner.
+- `Esc` or `×` closes it; `⚙` opens live settings; `A` fires random test beams.
 
 Visual settings live in `2d-stargate.config.json`; the `⚙` panel edits the same
 file.

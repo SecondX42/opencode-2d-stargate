@@ -640,7 +640,7 @@ export function StargateView(props: {
       ref={host}
       class="csg"
       style={{
-        "min-height": `${props.compact ? 250 : config().panel.minHeight}px`,
+        "min-height": `${props.compact ? 200 : config().panel.minHeight}px`,
         background: `linear-gradient(180deg, var(--v2-background-bg-base, ${config().panel.background[0]}) 0%, var(--v2-background-bg-layer-01, ${config().panel.background[1]}) 60%, var(--v2-background-bg-deep, ${config().panel.background[2]}) 100%)`,
       }}
     >

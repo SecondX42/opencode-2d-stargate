@@ -3,14 +3,18 @@ import { Show, createSignal, onCleanup, onMount } from "solid-js"
 import { Portal } from "solid-js/web"
 import { StargateView } from "./stargate/view"
 
-/** The floating window is a compact 460×300 minimap. */
+/** The floating window starts as a compact 460×300 minimap. */
 const WIDTH = 460
 const HEIGHT = 300
+const MIN_WIDTH = 320
+const MIN_HEIGHT = 220
 const MARGIN = 16
 const STORAGE_KEY = "2d-stargate:floating-position"
+const SIZE_KEY = "2d-stargate:floating-size"
 const OPEN_KEY = "2d-stargate:open"
 
 type Position = { x: number; y: number }
+type Size = { w: number; h: number }
 
 const readOpen = (): boolean => {
   try {
@@ -54,9 +58,41 @@ const savePosition = (position: Position) => {
   } catch {}
 }
 
-const defaultPosition = (): Position => ({
-  x: Math.max(MARGIN, window.innerWidth - WIDTH - MARGIN),
-  y: Math.max(MARGIN, window.innerHeight - HEIGHT - MARGIN),
+const clampSize = (size: Size): Size => {
+  const maxW = Math.max(MIN_WIDTH, window.innerWidth - MARGIN * 2)
+  const maxH = Math.max(MIN_HEIGHT, window.innerHeight - MARGIN * 2)
+  return {
+    w: clamp(Math.round(size.w), MIN_WIDTH, maxW),
+    h: clamp(Math.round(size.h), MIN_HEIGHT, maxH),
+  }
+}
+
+const readSize = (): Size => {
+  try {
+    const raw = localStorage.getItem(SIZE_KEY)
+    if (!raw) return { w: WIDTH, h: HEIGHT }
+    const parsed = JSON.parse(raw) as Partial<Size>
+    if (typeof parsed.w !== "number" || typeof parsed.h !== "number") {
+      return { w: WIDTH, h: HEIGHT }
+    }
+    if (!Number.isFinite(parsed.w) || !Number.isFinite(parsed.h)) {
+      return { w: WIDTH, h: HEIGHT }
+    }
+    return clampSize({ w: parsed.w, h: parsed.h })
+  } catch {
+    return { w: WIDTH, h: HEIGHT }
+  }
+}
+
+const saveSize = (size: Size) => {
+  try {
+    localStorage.setItem(SIZE_KEY, JSON.stringify(size))
+  } catch {}
+}
+
+const defaultPosition = (width = WIDTH, height = HEIGHT): Position => ({
+  x: Math.max(MARGIN, window.innerWidth - width - MARGIN),
+  y: Math.max(MARGIN, window.innerHeight - height - MARGIN),
 })
 
 const fit = (position: Position, width = WIDTH, height = HEIGHT): Position => ({
@@ -86,6 +122,8 @@ const CSS = `
 .csf,
 .csf * {
   box-sizing: border-box;
+  /* Over the app's titlebar the OS drag region would otherwise swallow clicks. */
+  -webkit-app-region: no-drag;
 }
 
 .csf-body {
@@ -134,38 +172,70 @@ const CSS = `
   color: var(--v2-text-text-inverse, #fafafa);
 }
 
+.csf-resize {
+  position: absolute;
+  right: 2px;
+  bottom: 2px;
+  z-index: 5;
+  width: 20px;
+  height: 20px;
+  cursor: nwse-resize;
+  opacity: 0.35;
+  transition: opacity 0.14s ease;
+  touch-action: none;
+}
+
+.csf:hover .csf-resize,
+.csf:focus-within .csf-resize {
+  opacity: 0.9;
+}
+
+.csf-resize::after {
+  content: "";
+  position: absolute;
+  right: 4px;
+  bottom: 4px;
+  width: 10px;
+  height: 10px;
+  border-right: 2px solid var(--v2-text-text-faint, #5e83ad);
+  border-bottom: 2px solid var(--v2-text-text-faint, #5e83ad);
+  border-radius: 0 0 2px 0;
+}
 `
 
 function FloatingWindow() {
   const ctx = usePlugin()
   let root: HTMLDivElement | undefined
   let detachDrag: (() => void) | null = null
+  let detachResize: (() => void) | null = null
 
-  const [position, setPosition] = createSignal(fit(readPosition() ?? defaultPosition()))
+  const [size, setSize] = createSignal(readSize())
+  const [position, setPosition] = createSignal(
+    fit(readPosition() ?? defaultPosition(size().w, size().h), size().w, size().h),
+  )
   const [settings, setSettings] = createSignal(false)
 
   const session = () => ctx.sessions.current()?.id ?? ""
 
-  const clampPosition = () => {
-    setPosition((current) =>
-      fit(current, root?.offsetWidth ?? WIDTH, root?.offsetHeight ?? HEIGHT),
-    )
-  }
-
   onMount(() => {
-    clampPosition()
+    const onViewportResize = () => {
+      const next = clampSize(size())
+      setSize(next)
+      setPosition((current) => fit(current, next.w, next.h))
+    }
+    onViewportResize()
 
-    const onResize = () => clampPosition()
     const onKey = (event: KeyboardEvent) => {
       if (event.key === "Escape") setFloatingOpen(false)
     }
 
-    window.addEventListener("resize", onResize)
+    window.addEventListener("resize", onViewportResize)
     window.addEventListener("keydown", onKey)
     onCleanup(() => {
-      window.removeEventListener("resize", onResize)
+      window.removeEventListener("resize", onViewportResize)
       window.removeEventListener("keydown", onKey)
       detachDrag?.()
+      detachResize?.()
     })
   })
 
@@ -229,8 +299,56 @@ function FloatingWindow() {
     }
   }
 
+  /** Resizing follows the pointer from the bottom-right corner. */
+  const beginResize = (event: PointerEvent) => {
+    if (event.button !== 0) return
+    event.preventDefault()
+    event.stopPropagation()
+
+    const start = { x: event.clientX, y: event.clientY, w: size().w, h: size().h }
+    const pointerId = event.pointerId
+
+    const move = (moveEvent: PointerEvent) => {
+      if (moveEvent.pointerId !== pointerId) return
+      moveEvent.preventDefault()
+      const next = clampSize({
+        w: start.w + moveEvent.clientX - start.x,
+        h: start.h + moveEvent.clientY - start.y,
+      })
+      setSize(next)
+      setPosition((current) => fit(current, next.w, next.h))
+    }
+
+    const detach = () => {
+      window.removeEventListener("pointermove", move, true)
+      window.removeEventListener("pointerup", end, true)
+      window.removeEventListener("pointercancel", end, true)
+      if (detachResize === detach) detachResize = null
+    }
+
+    const end = (endEvent: PointerEvent) => {
+      if (endEvent.pointerId !== pointerId) return
+      detach()
+      saveSize(size())
+      savePosition(position())
+    }
+
+    detachResize?.()
+    detachResize = detach
+    window.addEventListener("pointermove", move, true)
+    window.addEventListener("pointerup", end, true)
+    window.addEventListener("pointercancel", end, true)
+
+    const target = event.target
+    if (target instanceof Element) {
+      try {
+        target.setPointerCapture(pointerId)
+      } catch {}
+    }
+  }
+
   const resetPosition = () => {
-    const next = fit(defaultPosition())
+    const next = fit(defaultPosition(size().w, size().h), size().w, size().h)
     setPosition(next)
     savePosition(next)
   }
@@ -244,7 +362,9 @@ function FloatingWindow() {
     const target = event.target
     return (
       target instanceof Element &&
-      !!target.closest("button, input, textarea, select, a, label, .csg-settings")
+      !!target.closest(
+        "button, input, textarea, select, a, label, .csg-settings, .csf-resize",
+      )
     )
   }
 
@@ -263,8 +383,8 @@ function FloatingWindow() {
       style={{
         left: `${position().x}px`,
         top: `${position().y}px`,
-        width: `${WIDTH}px`,
-        height: `${HEIGHT}px`,
+        width: `${size().w}px`,
+        height: `${size().h}px`,
         "max-width": "calc(100vw - 16px)",
         "max-height": "calc(100vh - 16px)",
       }}
@@ -295,6 +415,13 @@ function FloatingWindow() {
           ×
         </button>
       </div>
+      <div
+        class="csf-resize"
+        role="separator"
+        aria-label={ctx.t("window.resize")}
+        title={ctx.t("window.resize")}
+        onPointerDown={beginResize}
+      />
       <div class="csf-body">
         <StargateView session={session} compact settingsOpen={settings} />
       </div>

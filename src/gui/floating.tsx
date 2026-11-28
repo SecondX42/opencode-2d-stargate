@@ -102,7 +102,13 @@ const fit = (position: Position, width = WIDTH, height = HEIGHT): Position => ({
 const CSS = `
 .csf {
   position: fixed;
-  z-index: 2147482000;
+  /*
+   * OpenCode Desktop layers: titlebar drag 40, dialogs/popovers 50, menus 60,
+   * context menus 100, tooltips 1000. Stay above the app content and the
+   * titlebar but below every overlay, so context menus and dialogs are never
+   * covered by the stargate window.
+   */
+  z-index: 49;
   overflow: hidden;
   border: 0;
   border-radius: 14px;

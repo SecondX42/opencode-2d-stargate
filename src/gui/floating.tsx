@@ -8,14 +8,29 @@ const WIDTH = 460
 const HEIGHT = 300
 const MARGIN = 16
 const STORAGE_KEY = "2d-stargate:floating-position"
+const OPEN_KEY = "2d-stargate:open"
 
 type Position = { x: number; y: number }
 
-const [open, setOpen] = createSignal(false)
+const readOpen = (): boolean => {
+  try {
+    const raw = localStorage.getItem(OPEN_KEY)
+    return raw === null ? true : raw === "1"
+  } catch {
+    return true
+  }
+}
 
-/** Shared with the command and menu item; false by default in every window. */
+const [open, setOpen] = createSignal(readOpen())
+
+/** Shared with the command and menu item; restored from the last window state. */
 export const floatingOpen = open
-export const setFloatingOpen = setOpen
+export const setFloatingOpen = (value: boolean) => {
+  setOpen(value)
+  try {
+    localStorage.setItem(OPEN_KEY, value ? "1" : "0")
+  } catch {}
+}
 
 const clamp = (value: number, min: number, max: number) =>
   Math.min(max, Math.max(min, value))
@@ -119,14 +134,6 @@ const CSS = `
   color: var(--v2-text-text-inverse, #fafafa);
 }
 
-.csf-drag {
-  cursor: grab;
-  touch-action: none;
-}
-
-.csf-drag:active {
-  cursor: grabbing;
-}
 `
 
 function FloatingWindow() {
@@ -266,16 +273,6 @@ function FloatingWindow() {
     >
       <style>{CSS}</style>
       <div class="csf-tools">
-        <button
-          type="button"
-          class="csf-tool csf-drag"
-          title={ctx.t("window.drag")}
-          aria-label={ctx.t("window.drag")}
-          onPointerDown={beginDrag}
-          onDblClick={resetPosition}
-        >
-          ⠿
-        </button>
         <button
           type="button"
           class={`csf-tool${settings() ? " csf-tool--on" : ""}`}

@@ -69,17 +69,24 @@ const clampSize = (size: Size, min: Size): Size => {
   }
 }
 
-const readSize = (min: Size): Size => {
-  const fallback = () => clampSize({ w: WIDTH, h: HEIGHT }, min)
+/**
+ * The absolute floor applied before the config loads. The configured minimum in
+ * `window.minWidth` / `window.minHeight` may be larger or smaller, so restoring
+ * must not clamp against the defaults: a size below the default would be
+ * destroyed before the real limit is known.
+ */
+const SIZE_FLOOR: Size = { w: 160, h: 100 }
+
+const readSize = (): Size | null => {
   try {
     const raw = localStorage.getItem(SIZE_KEY)
-    if (!raw) return fallback()
+    if (!raw) return null
     const parsed = JSON.parse(raw) as Partial<Size>
-    if (typeof parsed.w !== "number" || typeof parsed.h !== "number") return fallback()
-    if (!Number.isFinite(parsed.w) || !Number.isFinite(parsed.h)) return fallback()
-    return clampSize({ w: parsed.w, h: parsed.h }, min)
+    if (typeof parsed.w !== "number" || typeof parsed.h !== "number") return null
+    if (!Number.isFinite(parsed.w) || !Number.isFinite(parsed.h)) return null
+    return clampSize({ w: parsed.w, h: parsed.h }, SIZE_FLOOR)
   } catch {
-    return fallback()
+    return null
   }
 }
 
@@ -214,17 +221,33 @@ function FloatingWindow() {
   let detachDrag: (() => void) | null = null
   let detachResize: (() => void) | null = null
 
-  const [minSize, setMinSize] = createSignal<Size>({
-    w: DEFAULT_CONFIG.window.minWidth,
-    h: DEFAULT_CONFIG.window.minHeight,
-  })
-  const [size, setSize] = createSignal(readSize(minSize()))
+  // Start at the absolute floor, not at the config defaults: the first viewport
+  // clamp runs before the config is fetched and must not widen a restored small
+  // window (for example 210 wide with `window.minWidth: 210`).
+  const [minSize, setMinSize] = createSignal<Size>({ ...SIZE_FLOOR })
+  const [size, setSize] = createSignal(
+    readSize() ?? clampSize({ w: WIDTH, h: HEIGHT }, SIZE_FLOOR),
+  )
   const [position, setPosition] = createSignal(
     fit(readPosition() ?? defaultPosition(size().w, size().h), size().w, size().h),
   )
   const [settings, setSettings] = createSignal(false)
 
   const session = () => ctx.sessions.current()?.id ?? ""
+
+  /** Writes only when the applied size actually changed. */
+  let persistedSize = ""
+  const persistSize = (value: Size) => {
+    const key = `${value.w}x${value.h}`
+    if (key === persistedSize) return
+    persistedSize = key
+    saveSize(value)
+  }
+
+  const persist = () => {
+    persistSize(size())
+    savePosition(position())
+  }
 
   onMount(() => {
     void (async () => {
@@ -237,7 +260,10 @@ function FloatingWindow() {
         const next = clampSize(size(), min)
         setSize(next)
         setPosition((current) => fit(current, next.w, next.h))
-      } catch {}
+        persistSize(next)
+      } catch {
+        setMinSize({ w: DEFAULT_CONFIG.window.minWidth, h: DEFAULT_CONFIG.window.minHeight })
+      }
     })()
 
     const onViewportResize = () => {
@@ -251,11 +277,19 @@ function FloatingWindow() {
       if (event.key === "Escape") setFloatingOpen(false)
     }
 
+    const onVisibility = () => {
+      if (document.visibilityState === "hidden") persist()
+    }
+
     window.addEventListener("resize", onViewportResize)
     window.addEventListener("keydown", onKey)
+    window.addEventListener("pagehide", persist)
+    document.addEventListener("visibilitychange", onVisibility)
     onCleanup(() => {
       window.removeEventListener("resize", onViewportResize)
       window.removeEventListener("keydown", onKey)
+      window.removeEventListener("pagehide", persist)
+      document.removeEventListener("visibilitychange", onVisibility)
       detachDrag?.()
       detachResize?.()
     })
@@ -342,6 +376,9 @@ function FloatingWindow() {
       )
       setSize(next)
       setPosition((current) => fit(current, next.w, next.h))
+      // Persist while dragging too: the pointerup can be lost when the cursor
+      // leaves the app window or the window closes right after resizing.
+      persistSize(next)
     }
 
     const detach = () => {
@@ -354,7 +391,7 @@ function FloatingWindow() {
     const end = (endEvent: PointerEvent) => {
       if (endEvent.pointerId !== pointerId) return
       detach()
-      saveSize(size())
+      persistSize(size())
       savePosition(position())
     }
 

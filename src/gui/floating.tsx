@@ -1,13 +1,13 @@
 import { usePlugin } from "@opencode/plugin/gui"
 import { Show, createSignal, onCleanup, onMount } from "solid-js"
 import { Portal } from "solid-js/web"
+import { DEFAULT_CONFIG, normalizeConfig } from "../config"
+import { Stargate } from "../rpc"
 import { StargateView } from "./stargate/view"
 
 /** The floating window starts as a compact 460×300 minimap. */
 const WIDTH = 460
 const HEIGHT = 300
-const MIN_WIDTH = 320
-const MIN_HEIGHT = 220
 const MARGIN = 16
 const STORAGE_KEY = "2d-stargate:floating-position"
 const SIZE_KEY = "2d-stargate:floating-size"
@@ -58,29 +58,28 @@ const savePosition = (position: Position) => {
   } catch {}
 }
 
-const clampSize = (size: Size): Size => {
-  const maxW = Math.max(MIN_WIDTH, window.innerWidth - MARGIN * 2)
-  const maxH = Math.max(MIN_HEIGHT, window.innerHeight - MARGIN * 2)
+const clampSize = (size: Size, min: Size): Size => {
+  const availableW = Math.max(100, window.innerWidth - MARGIN * 2)
+  const availableH = Math.max(100, window.innerHeight - MARGIN * 2)
+  const minW = Math.min(min.w, availableW)
+  const minH = Math.min(min.h, availableH)
   return {
-    w: clamp(Math.round(size.w), MIN_WIDTH, maxW),
-    h: clamp(Math.round(size.h), MIN_HEIGHT, maxH),
+    w: clamp(Math.round(size.w), minW, availableW),
+    h: clamp(Math.round(size.h), minH, availableH),
   }
 }
 
-const readSize = (): Size => {
+const readSize = (min: Size): Size => {
+  const fallback = () => clampSize({ w: WIDTH, h: HEIGHT }, min)
   try {
     const raw = localStorage.getItem(SIZE_KEY)
-    if (!raw) return { w: WIDTH, h: HEIGHT }
+    if (!raw) return fallback()
     const parsed = JSON.parse(raw) as Partial<Size>
-    if (typeof parsed.w !== "number" || typeof parsed.h !== "number") {
-      return { w: WIDTH, h: HEIGHT }
-    }
-    if (!Number.isFinite(parsed.w) || !Number.isFinite(parsed.h)) {
-      return { w: WIDTH, h: HEIGHT }
-    }
-    return clampSize({ w: parsed.w, h: parsed.h })
+    if (typeof parsed.w !== "number" || typeof parsed.h !== "number") return fallback()
+    if (!Number.isFinite(parsed.w) || !Number.isFinite(parsed.h)) return fallback()
+    return clampSize({ w: parsed.w, h: parsed.h }, min)
   } catch {
-    return { w: WIDTH, h: HEIGHT }
+    return fallback()
   }
 }
 
@@ -209,7 +208,11 @@ function FloatingWindow() {
   let detachDrag: (() => void) | null = null
   let detachResize: (() => void) | null = null
 
-  const [size, setSize] = createSignal(readSize())
+  const [minSize, setMinSize] = createSignal<Size>({
+    w: DEFAULT_CONFIG.window.minWidth,
+    h: DEFAULT_CONFIG.window.minHeight,
+  })
+  const [size, setSize] = createSignal(readSize(minSize()))
   const [position, setPosition] = createSignal(
     fit(readPosition() ?? defaultPosition(size().w, size().h), size().w, size().h),
   )
@@ -218,8 +221,21 @@ function FloatingWindow() {
   const session = () => ctx.sessions.current()?.id ?? ""
 
   onMount(() => {
+    void (async () => {
+      try {
+        const cfg = normalizeConfig(
+          JSON.parse(await ctx.client.rpc(Stargate).config({})),
+        )
+        const min = { w: cfg.window.minWidth, h: cfg.window.minHeight }
+        setMinSize(min)
+        const next = clampSize(size(), min)
+        setSize(next)
+        setPosition((current) => fit(current, next.w, next.h))
+      } catch {}
+    })()
+
     const onViewportResize = () => {
-      const next = clampSize(size())
+      const next = clampSize(size(), minSize())
       setSize(next)
       setPosition((current) => fit(current, next.w, next.h))
     }
@@ -311,10 +327,13 @@ function FloatingWindow() {
     const move = (moveEvent: PointerEvent) => {
       if (moveEvent.pointerId !== pointerId) return
       moveEvent.preventDefault()
-      const next = clampSize({
-        w: start.w + moveEvent.clientX - start.x,
-        h: start.h + moveEvent.clientY - start.y,
-      })
+      const next = clampSize(
+        {
+          w: start.w + moveEvent.clientX - start.x,
+          h: start.h + moveEvent.clientY - start.y,
+        },
+        minSize(),
+      )
       setSize(next)
       setPosition((current) => fit(current, next.w, next.h))
     }

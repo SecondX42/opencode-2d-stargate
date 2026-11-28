@@ -7,6 +7,10 @@
       "#000206"
     ]
   },
+  "window": {
+    "minWidth": 240,
+    "minHeight": 160
+  },
   "film": {
     "color": "#7fdcff",
     "opacity": 0.36,

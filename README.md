@@ -24,7 +24,7 @@ restart the app. No build step or dependencies are needed.
 - `Esc` or `×` closes it; `⚙` opens live settings; `A` fires random test beams.
 
 Visual settings live in `2d-stargate.config.json`; the `⚙` panel edits the same
-file.
+file. The resize limits are `window.minWidth` and `window.minHeight` there.
 
 ## Build
 

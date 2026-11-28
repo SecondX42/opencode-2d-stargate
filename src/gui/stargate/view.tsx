@@ -44,6 +44,7 @@ const CSS = `
 
 .csg-tests {
   display: flex;
+  flex-wrap: wrap;
   gap: 4px;
 }
 
@@ -100,7 +101,7 @@ const CSS = `
   left: 8px;
   right: auto;
   z-index: 2;
-  width: 236px;
+  width: min(236px, calc(100% - 16px));
   max-height: calc(100% - 47px);
   display: flex;
   flex-direction: column;
@@ -116,6 +117,7 @@ const CSS = `
 
 .csg-settings-head {
   display: flex;
+  flex-wrap: wrap;
   align-items: center;
   justify-content: space-between;
   gap: 6px;
@@ -640,7 +642,7 @@ export function StargateView(props: {
       ref={host}
       class="csg"
       style={{
-        "min-height": `${props.compact ? 200 : config().panel.minHeight}px`,
+        "min-height": `${props.compact ? 0 : config().panel.minHeight}px`,
         background: `linear-gradient(180deg, var(--v2-background-bg-base, ${config().panel.background[0]}) 0%, var(--v2-background-bg-layer-01, ${config().panel.background[1]}) 60%, var(--v2-background-bg-deep, ${config().panel.background[2]}) 100%)`,
       }}
     >

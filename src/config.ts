@@ -16,6 +16,12 @@ export type StargateConfig = {
     /** Three stops of the vertical background gradient, used as a fallback. */
     background: string[]
   }
+  window: {
+    /** Smallest width the floating window can be resized to, CSS pixels. */
+    minWidth: number
+    /** Smallest height the floating window can be resized to, CSS pixels. */
+    minHeight: number
+  }
   film: {
     /** Tint of the 2D energy membrane covering the portal. */
     color: string
@@ -154,6 +160,10 @@ export const DEFAULT_CONFIG: StargateConfig = {
     minHeight: 250,
     background: ["#02060d", "#000409", "#000206"],
   },
+  window: {
+    minWidth: 240,
+    minHeight: 160,
+  },
   film: {
     color: "#7fdcff",
     opacity: 0.36,
@@ -259,6 +269,7 @@ export function assignConfig(target: StargateConfig, source: StargateConfig): vo
 export function snapshotConfig(config: StargateConfig): StargateConfig {
   return {
     panel: { ...config.panel, background: [...config.panel.background] },
+    window: { ...config.window },
     film: { ...config.film },
     beam: { ...config.beam },
     launch: { ...config.launch },
@@ -301,6 +312,7 @@ const object = (value: unknown): Record<string, unknown> =>
 export function normalizeConfig(raw: unknown): StargateConfig {
   const root = object(raw)
   const panel = object(root.panel)
+  const windowSettings = object(root.window)
   const film = object(root.film)
   const beam = object(root.beam)
   const launch = object(root.launch)
@@ -356,6 +368,20 @@ export function normalizeConfig(raw: unknown): StargateConfig {
     panel: {
       minHeight: clamp(panel.minHeight, 200, 900, DEFAULT_CONFIG.panel.minHeight),
       background,
+    },
+    window: {
+      minWidth: clamp(
+        windowSettings.minWidth,
+        160,
+        2000,
+        DEFAULT_CONFIG.window.minWidth,
+      ),
+      minHeight: clamp(
+        windowSettings.minHeight,
+        100,
+        1400,
+        DEFAULT_CONFIG.window.minHeight,
+      ),
     },
     film: {
       color: color(film.color, DEFAULT_CONFIG.film.color),

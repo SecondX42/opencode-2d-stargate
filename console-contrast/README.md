@@ -14,6 +14,8 @@ them, instead of the scaled, airy desktop markdown layout:
   card with rounded corners and a shaded body;
 - paragraphs and blocks separated by roughly one blank line.
 
+![Ответ в консольном стиле](docs/console-style.png)
+
 ## Palette
 
 The colors are the console palette sampled from a terminal screenshot, hardcoded

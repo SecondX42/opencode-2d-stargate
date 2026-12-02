@@ -4,7 +4,7 @@ A small floating stargate for OpenCode Desktop. It shows what the current sessio
 is doing: every step sends a beam through the portal, every answer strikes it,
 and subagents get their own smaller beams. Pure Canvas 2D — no WebGL, no assets.
 
-![demo](docs/demo.gif)
+![2D stargate in the sidebar](docs/demo.gif)
 
 ## Install
 

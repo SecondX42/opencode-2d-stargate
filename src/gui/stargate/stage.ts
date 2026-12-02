@@ -8,9 +8,9 @@ export type Stage = {
   /** Shifts and scales the fixed view to keep it clear of an open overlay. */
   setFocus(insetX: number, scale: number): void
   /** Shoots the context beam up from below the disc. */
-  launch(): void
+  sessionStarted(id: string): void
   /** Lets the fire beam break through the disc. */
-  beamPierce(): void
+  sessionEnded(id: string): void
   /** A subagent's step started: its own smaller beam pair. */
   subagentStarted(id: string): void
   /** A subagent's step ended: its smaller beam breaks through. */
@@ -83,11 +83,11 @@ export function createStage(canvas: HTMLCanvasElement, config: StargateConfig): 
     setFocus(insetX, scale) {
       controls.focus(insetX, scale)
     },
-    launch() {
-      world.launch()
+    sessionStarted(id) {
+      world.sessionStarted(id)
     },
-    beamPierce() {
-      world.beamPierce()
+    sessionEnded(id) {
+      world.sessionEnded(id)
     },
     subagentStarted(id) {
       world.subagentStarted(id)

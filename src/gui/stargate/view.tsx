@@ -1,5 +1,6 @@
 import { usePlugin } from "@opencode/plugin/gui"
-import { Show, createEffect, createSignal, onCleanup, onMount } from "solid-js"
+import { Show, createSignal, onCleanup, onMount, type JSX } from "solid-js"
+import { Portal } from "solid-js/web"
 import {
   DEFAULT_CONFIG,
   assignConfig,
@@ -95,170 +96,259 @@ const CSS = `
   transform: translateY(1px);
 }
 
-.csg-settings {
+.csgm-layer {
+  position: fixed;
+  inset: 0;
+  z-index: 55;
+  display: grid;
+  place-items: center;
+  padding: 24px;
+}
+
+.csgm-backdrop {
   position: absolute;
-  top: 39px;
-  left: 8px;
-  right: auto;
-  z-index: 2;
-  width: min(236px, calc(100% - 16px));
-  max-height: calc(100% - 47px);
+  inset: 0;
+  background: color-mix(in oklch, var(--v2-background-bg-base, #02060d) 18%, transparent);
+}
+
+.csgm {
+  position: relative;
   display: flex;
   flex-direction: column;
-  border: 1px solid var(--v2-border-border-base, rgba(120, 200, 255, 0.22));
-  border-radius: 10px;
-  background: var(--v2-background-bg-layer-01, rgba(2, 9, 18, 0.9));
-  backdrop-filter: blur(9px);
-  box-shadow: var(--v2-elevation-floating, 0 14px 34px rgba(0, 0, 0, 0.5));
+  width: min(760px, calc(100vw - 48px));
+  max-height: min(860px, calc(100vh - 40px));
+  overflow: hidden;
+  border: 1px solid var(--v2-border-border-base, rgba(120, 200, 255, 0.24));
+  border-radius: 14px;
+  background: var(--v2-background-bg-layer-01, rgba(4, 10, 18, 0.98));
+  box-shadow: var(--v2-elevation-floating, 0 24px 80px rgba(0, 0, 0, 0.65));
   color: var(--v2-text-text-muted, #9fc9ee);
-  font: 10px/1.25 ui-monospace, SFMono-Regular, Menlo, monospace;
-  cursor: default;
+  font: 11px/1.35 ui-monospace, SFMono-Regular, Menlo, monospace;
 }
 
-.csg-settings-head {
+.csgm-head {
   display: flex;
-  flex-wrap: wrap;
   align-items: center;
-  justify-content: space-between;
-  gap: 6px;
-  padding: 5px 7px;
-  border-bottom: 1px solid var(--v2-border-border-base, rgba(120, 200, 255, 0.12));
+  flex-wrap: wrap;
+  gap: 8px;
+  padding: 12px 14px;
+  border-bottom: 1px solid var(--v2-border-border-base, rgba(120, 200, 255, 0.14));
 }
 
-.csg-settings-title {
+.csgm-title {
+  font-size: 11px;
+  font-weight: 600;
+  letter-spacing: 0.08em;
+  text-transform: uppercase;
+  color: var(--v2-text-text-base, #eafaff);
+}
+
+.csgm-tests {
+  margin-left: auto;
+}
+
+.csgm-close {
+  display: grid;
+  place-items: center;
+  width: 26px;
+  height: 26px;
+  padding: 0;
+  border: 1px solid var(--v2-border-border-base, rgba(120, 200, 255, 0.26));
+  border-radius: 7px;
+  background: transparent;
+  color: var(--v2-text-text-muted, #9fc9ee);
+  font: 15px/1 ui-monospace, SFMono-Regular, Menlo, monospace;
+  cursor: pointer;
+}
+
+.csgm-close:hover {
+  border-color: var(--v2-border-border-strong, rgba(150, 220, 255, 0.6));
+  color: var(--v2-text-text-base, #eafaff);
+}
+
+.csgm-body {
+  display: grid;
+  grid-template-columns: repeat(2, minmax(0, 1fr));
+  gap: 0 30px;
+  padding: 14px 16px 16px;
+  overflow-y: auto;
+  scrollbar-gutter: stable;
+  overscroll-behavior: contain;
+}
+
+.csgm-body::-webkit-scrollbar {
+  width: 10px;
+}
+
+.csgm-body::-webkit-scrollbar-track {
+  background: transparent;
+}
+
+.csgm-body::-webkit-scrollbar-thumb {
+  border: 3px solid transparent;
+  border-radius: 999px;
+  background: color-mix(in oklch, var(--v2-text-text-base, #888) 20%, transparent);
+  background-clip: content-box;
+}
+
+.csgm-col {
+  display: flex;
+  flex-direction: column;
+  min-width: 0;
+}
+
+.csgm-sec {
+  break-inside: avoid;
+  margin: 0 0 16px;
+}
+
+.csgm-sec h3 {
+  margin: 0 0 6px;
+  padding-bottom: 4px;
+  border-bottom: 1px solid var(--v2-border-border-muted, rgba(120, 200, 255, 0.1));
   font-size: 9px;
+  font-weight: 600;
   letter-spacing: 0.14em;
   text-transform: uppercase;
   color: var(--v2-text-text-faint, #6f9cc4);
 }
 
-.csg-tabs {
+.csgm-foot {
   display: flex;
-  flex-wrap: wrap;
-  gap: 3px;
-  padding: 5px 7px 0;
+  align-items: center;
+  gap: 8px;
+  padding: 10px 14px;
+  border-top: 1px solid var(--v2-border-border-base, rgba(120, 200, 255, 0.14));
 }
 
-.csg-tab {
-  padding: 2px 4px;
-  border: 1px solid transparent;
-  border-radius: 5px;
-  background: transparent;
-  color: var(--v2-text-text-faint, #5e83ad);
-  font: inherit;
+.csgm-note {
+  flex: 1;
+  min-width: 0;
   font-size: 9px;
+  color: var(--v2-text-text-faint, #46688a);
+}
+
+.csgm-btn {
+  padding: 4px 10px;
+  border: 1px solid var(--v2-border-border-base, rgba(120, 200, 255, 0.26));
+  border-radius: 6px;
+  background: transparent;
+  color: var(--v2-text-text-muted, #9fc9ee);
+  font: inherit;
+  font-size: 10px;
   cursor: pointer;
 }
 
-.csg-tab:hover {
+.csgm-btn:hover {
+  border-color: var(--v2-border-border-strong, rgba(150, 220, 255, 0.6));
   color: var(--v2-text-text-base, #eafaff);
-  border-color: var(--v2-border-border-base, rgba(120, 200, 255, 0.24));
 }
 
-.csg-tab--on {
-  color: var(--v2-text-text-base, #eafaff);
+.csgm-btn--primary {
   border-color: var(--v2-border-border-strong, rgba(150, 220, 255, 0.4));
   background: var(--v2-background-bg-layer-03, rgba(20, 40, 62, 0.75));
+  color: var(--v2-text-text-base, #eafaff);
 }
 
-.csg-settings-body {
-  display: flex;
-  flex-direction: column;
-  gap: 2px;
-  padding: 6px 7px 7px;
-  overflow-y: auto;
-  overscroll-behavior: contain;
-}
-
-.csg-row {
+.srow {
   display: grid;
-  grid-template-columns: 62px minmax(0, 1fr) 27px;
+  grid-template-columns: minmax(0, 1fr) auto;
   align-items: center;
-  gap: 0 5px;
-  min-height: 17px;
+  gap: 1px 10px;
+  padding: 3px 0;
 }
 
-.csg-row-name {
+.srow-name {
+  min-width: 0;
   overflow: hidden;
+  font-size: 10px;
   color: var(--v2-text-text-muted, #8db6da);
-  font-size: 9px;
   white-space: nowrap;
   text-overflow: ellipsis;
 }
 
-.csg-row-value {
+.srow-value {
+  font-size: 10px;
   color: var(--v2-text-text-faint, #5e83ad);
-  font-size: 9px;
   font-variant-numeric: tabular-nums;
-  text-align: right;
 }
 
-.csg-range {
-  grid-column: 2;
+.srow-range {
+  grid-column: 1 / -1;
   width: 100%;
   height: 12px;
-  margin: 0;
-  accent-color: var(--v2-background-bg-accent, #58b8ff);
+  margin: 1px 0 0;
+  background: transparent;
   cursor: pointer;
+  -webkit-appearance: none;
+  appearance: none;
 }
 
-.csg-row--color {
-  grid-template-columns: 1fr auto;
-  min-height: 19px;
+.srow-range::-webkit-slider-runnable-track {
+  height: 3px;
+  border-radius: 999px;
+  background: color-mix(in oklch, var(--v2-text-text-base, #888) 18%, transparent);
 }
 
-.csg-row--color .csg-row-name {
-  font-size: 9px;
+.srow-range::-webkit-slider-thumb {
+  -webkit-appearance: none;
+  appearance: none;
+  width: 11px;
+  height: 11px;
+  margin-top: -4px;
+  border: 0;
+  border-radius: 50%;
+  background: var(--v2-text-text-base, #eafaff);
+  box-shadow: 0 0 0 2px color-mix(in oklch, var(--v2-background-bg-layer-01, #000) 70%, transparent);
 }
 
-.csg-color {
-  width: 34px;
-  height: 16px;
+.srow-range:hover::-webkit-slider-thumb {
+  background: var(--v2-text-text-accent, #7fdcff);
+}
+
+.srow-range:focus-visible {
+  border-radius: 999px;
+  outline: 1px solid var(--v2-border-border-focus, #4d8dff);
+  outline-offset: 2px;
+}
+
+.srow--color {
+  grid-template-columns: minmax(0, 1fr) auto;
+  padding: 4px 0;
+}
+
+.scolor {
+  width: 44px;
+  height: 22px;
   padding: 0;
   border: 1px solid var(--v2-border-border-base, rgba(120, 200, 255, 0.28));
-  border-radius: 4px;
+  border-radius: 5px;
   background: transparent;
   cursor: pointer;
 }
 
-.csg-color::-webkit-color-swatch-wrapper {
+.scolor::-webkit-color-swatch-wrapper {
   padding: 2px;
 }
 
-.csg-color::-webkit-color-swatch {
+.scolor::-webkit-color-swatch {
   border: none;
   border-radius: 3px;
 }
 
-.csg-settings-foot {
-  display: flex;
-  align-items: center;
-  justify-content: space-between;
-  gap: 6px;
-  padding: 4px 7px;
-  border-top: 1px solid var(--v2-border-border-base, rgba(120, 200, 255, 0.12));
-  color: var(--v2-text-text-faint, #46688a);
-  font-size: 8px;
-  letter-spacing: 0.08em;
-  text-transform: uppercase;
-}
+@media (max-width: 900px) {
+  .csgm-layer {
+    padding: 12px;
+  }
 
-.csg-reset {
-  padding: 2px 6px;
-  border-radius: 5px;
-  border: 1px solid var(--v2-border-border-base, rgba(120, 200, 255, 0.26));
-  background: transparent;
-  color: var(--v2-text-text-muted, #9fc9ee);
-  font: inherit;
-  font-size: 8px;
-  letter-spacing: 0.08em;
-  text-transform: uppercase;
-  cursor: pointer;
-}
+  .csgm {
+    width: calc(100vw - 24px);
+    max-height: calc(100vh - 24px);
+  }
 
-.csg-reset:hover {
-  border-color: var(--v2-border-border-strong, rgba(150, 220, 255, 0.6));
-  color: var(--v2-text-text-base, #eafaff);
+  .csgm-body {
+    grid-template-columns: 1fr;
+  }
 }
 `
 
@@ -271,26 +361,26 @@ const decimalsOf = (step: number) => {
 /** A labelled slider with the live numeric value on the right. */
 function Slider(props: {
   label: string
-  value: number
+  value: () => number
   min: number
   max: number
   step: number
   hint?: string
   onChange: (value: number) => void
 }) {
-  const text = () => props.value.toFixed(decimalsOf(props.step))
+  const text = () => props.value().toFixed(decimalsOf(props.step))
 
   return (
-    <label class="csg-row" title={props.hint}>
-      <span class="csg-row-name">{props.label}</span>
-      <span class="csg-row-value">{text()}</span>
+    <label class="srow" title={props.hint}>
+      <span class="srow-name">{props.label}</span>
+      <span class="srow-value">{text()}</span>
       <input
-        class="csg-range"
+        class="srow-range"
         type="range"
         min={props.min}
         max={props.max}
         step={props.step}
-        value={props.value}
+        value={props.value()}
         onInput={(event) => props.onChange(Number(event.currentTarget.value))}
       />
     </label>
@@ -298,17 +388,27 @@ function Slider(props: {
 }
 
 /** A colour swatch that applies on every pick. */
-function ColorField(props: { label: string; value: string; onChange: (value: string) => void }) {
+function ColorField(props: { label: string; value: () => string; onChange: (value: string) => void }) {
   return (
-    <label class="csg-row csg-row--color">
-      <span class="csg-row-name">{props.label}</span>
+    <label class="srow srow--color">
+      <span class="srow-name">{props.label}</span>
       <input
-        class="csg-color"
+        class="scolor"
         type="color"
-        value={props.value}
+        value={props.value()}
         onInput={(event) => props.onChange(event.currentTarget.value)}
       />
     </label>
+  )
+}
+
+/** One titled block of controls in the settings window. */
+function Section(props: { title: string; children: JSX.Element }) {
+  return (
+    <section class="csgm-sec">
+      <h3>{props.title}</h3>
+      {props.children}
+    </section>
   )
 }
 
@@ -317,19 +417,16 @@ function ColorField(props: { label: string; value: string; onChange: (value: str
  * (pointer, resize, visibility). All rendering lives in `./stage`, and all
  * tunables come from `2d-stargate.config.json` through the server part.
  */
-type SettingsTab = "film" | "field" | "fog" | "beam" | "motes" | "scene"
-
 export function StargateView(props: {
   session?: () => string
   compact?: boolean
   settingsOpen?: () => boolean
+  onCloseSettings?: () => void
 }) {
   const ctx = usePlugin()
   const [failed, setFailed] = createSignal(false)
-  const [tab, setTab] = createSignal<SettingsTab>("film")
 
-  // The floating window owns the settings button and passes its state in, so
-  // the panel opens from the same grouped tool cluster as drag and close.
+  // The floating window owns the settings button and passes its state in.
   const settings = () => props.settingsOpen?.() ?? false
   const [config, setConfig] = createSignal<StargateConfig>(snapshotConfig(DEFAULT_CONFIG))
 
@@ -378,16 +475,6 @@ export function StargateView(props: {
 
   onCleanup(stopAuto)
 
-  /**
-   * Opening the settings panel shifts the fixed field to the right and scales
-   * it down a little, so the part being tuned stays visible beside the panel.
-   */
-  const focusScale = 0.8
-  const applyFocus = (stage: Stage | null, width = host?.clientWidth ?? 460) => {
-    const open = settings()
-    stage?.setFocus(open ? Math.min(112, width * 0.24) : 0, open ? focusScale : 1)
-  }
-  createEffect(() => applyFocus(api))
   // The scene keeps references into these sections, so live edits mutate this
   // object in place; the signal above only mirrors it for the UI.
   let live: StargateConfig = snapshotConfig(DEFAULT_CONFIG)
@@ -446,6 +533,50 @@ export function StargateView(props: {
     refresh()
   }
 
+  const closeSettings = () => props.onCloseSettings?.()
+
+  const readNumber = (section: keyof StargateConfig, key: string) =>
+    (config()[section] as unknown as Record<string, number>)[key]
+
+  const readColor = (section: keyof StargateConfig, key: string) =>
+    (config()[section] as unknown as Record<string, string>)[key]
+
+  const num = (
+    section: keyof StargateConfig,
+    key: string,
+    label: string,
+    min: number,
+    max: number,
+    step: number,
+  ) => (
+    <Slider
+      label={label}
+      value={() => readNumber(section, key)}
+      min={min}
+      max={max}
+      step={step}
+      onChange={(value) => tweak(section, key, value)}
+    />
+  )
+
+  const clr = (section: keyof StargateConfig, key: string, label: string) => (
+    <ColorField
+      label={label}
+      value={() => readColor(section, key)}
+      onChange={(value) => tweak(section, key, value)}
+    />
+  )
+
+  onMount(() => {
+    const onKey = (event: KeyboardEvent) => {
+      if (event.key !== "Escape" || !settings()) return
+      event.preventDefault()
+      closeSettings()
+    }
+    window.addEventListener("keydown", onKey, true)
+    onCleanup(() => window.removeEventListener("keydown", onKey, true))
+  })
+
   onMount(() => {
     if (!canvas || !host) return
     const panel = host
@@ -481,7 +612,6 @@ export function StargateView(props: {
       }
       stage = created
       api = created
-      applyFocus(created)
 
       const reducedMotion = window.matchMedia?.("(prefers-reduced-motion: reduce)")?.matches ?? false
       created.controls.driftEnabled = !reducedMotion
@@ -502,7 +632,6 @@ export function StargateView(props: {
       const resize = () => {
         const rect = panel.getBoundingClientRect()
         stage?.resize(rect.width, rect.height)
-        applyFocus(stage, rect.width)
       }
 
       const resizeObserver = new ResizeObserver(resize)
@@ -528,90 +657,103 @@ export function StargateView(props: {
       start()
 
       // A step starts: the context shoots up, then the fire answer charges and
-      // strikes the disc. When the step ends (or the session goes idle), it
-      // breaks through. Subagents get their own smaller beam pairs.
-      const descendants = new Set<string>()
-      let root = props.session?.()
+      // strikes the disc. When the step ends it breaks through. Every top-level
+      // session gets its own full-size pair, so two chats streaming at the same
+      // time leave two independent big beams; subagents get smaller pairs.
+      const parentOf = new Map<string, string | undefined>()
 
       const seedTree = async () => {
-        if (!root) return
-        const target = root
-
         try {
           const sessions = await ctx.client.session.list({})
-          if (root !== target) return
           const list = sessions.data as unknown as Array<{ id: string; parentID?: string }>
-          const byId = new Map(list.map((info) => [info.id, info]))
-
-          const belongs = (id: string) => {
-            const seen = new Set<string>()
-            let info = byId.get(id)
-            while (info?.parentID && !seen.has(info.parentID)) {
-              if (info.parentID === target) return true
-              seen.add(info.parentID)
-              info = byId.get(info.parentID)
-            }
-            return false
-          }
-
-          for (const info of list) if (belongs(info.id)) descendants.add(info.id)
+          for (const info of list) parentOf.set(info.id, info.parentID)
         } catch {}
       }
 
       void seedTree()
 
-      const steps = new AbortController()
-      const stopSteps = () => steps.abort()
+      let stopped = false
+      let stream: AbortController | null = null
+      const stopSteps = () => {
+        stopped = true
+        stream?.abort()
+      }
       ctx.signal.addEventListener("abort", stopSteps)
 
+      // The desktop event stream can stop delivering while the connection stays
+      // open (more likely with several chats). Abort and resubscribe after a
+      // quiet period so beams recover without reloading the plugin.
+      const lastStart = new Map<string, number>()
+      const lastEnd = new Map<string, number>()
+      const edge = (marks: Map<string, number>, id: string, gap = 250) => {
+        const now = performance.now()
+        if (now - (marks.get(id) ?? 0) < gap) return false
+        marks.set(id, now)
+        return true
+      }
+
       const watchSteps = async () => {
-        while (!steps.signal.aborted) {
+        while (!stopped) {
+          const controller = new AbortController()
+          stream = controller
+          let idle: ReturnType<typeof setTimeout> | undefined
+          const arm = () => {
+            if (idle !== undefined) clearTimeout(idle)
+            idle = setTimeout(() => controller.abort(), 30_000)
+          }
+          let delay = 300
           try {
+            arm()
             for await (const event of ctx.client.event.subscribe({
-              types: [
-                "session.created",
-                "session.step.started",
-                "session.step.ended",
-                "session.step.failed",
-                "session.idle",
-              ],
-              signal: steps.signal,
+              signal: controller.signal,
             })) {
-              const currentRoot = props.session?.()
-              if (currentRoot !== root) {
-                root = currentRoot
-                descendants.clear()
-                void seedTree()
-              }
+              arm()
 
               if (event.type === "session.created") {
-                const parentID = event.data.parentID
-                if (parentID && root && (parentID === root || descendants.has(parentID))) {
-                  descendants.add(event.data.sessionID)
-                }
+                parentOf.set(event.data.sessionID, event.data.parentID)
                 continue
               }
 
+              const starts =
+                event.type === "session.step.started" ||
+                event.type === "session.execution.started"
+              const ends =
+                event.type === "session.step.ended" ||
+                event.type === "session.step.failed" ||
+                event.type === "session.execution.succeeded" ||
+                event.type === "session.execution.failed" ||
+                event.type === "session.execution.interrupted"
+              // The stream is unfiltered: ignore token and reasoning deltas
+              // before they reach the per-session bookkeeping.
+              if (!starts && !ends) continue
+
               if (!onScreen || document.hidden) continue
-              if (!root) continue
 
               const sessionID = "sessionID" in event.data ? event.data.sessionID : undefined
               if (!sessionID) continue
 
-              if (sessionID === root) {
-                if (event.type === "session.step.started") created.launch()
-                else created.beamPierce()
-              } else if (descendants.has(sessionID)) {
-                if (event.type === "session.step.started") created.subagentStarted(sessionID)
-                else created.subagentEnded(sessionID)
+              // A session with a parent is a subagent and uses the smaller
+              // pair. Everything else is a top-level chat with its own big
+              // pair, keyed by the session that actually emitted the event.
+              const parent = parentOf.get(sessionID)
+              if (parent) {
+                if (starts && edge(lastStart, sessionID, 1200)) created.subagentStarted(sessionID)
+                else if (ends && edge(lastEnd, sessionID)) created.subagentEnded(sessionID)
+              } else {
+                if (starts && edge(lastStart, sessionID, 1200)) created.sessionStarted(sessionID)
+                else if (ends && edge(lastEnd, sessionID)) created.sessionEnded(sessionID)
               }
             }
           } catch {
-            if (steps.signal.aborted) return
+            // The stream can reject on reconnect; retry below.
+            delay = controller.signal.aborted ? 300 : 2000
+          } finally {
+            if (idle !== undefined) clearTimeout(idle)
+            if (stream === controller) stream = null
           }
 
-          if (steps.signal.aborted) return
-          await new Promise((resolve) => setTimeout(resolve, 1000))
+          if (stopped) return
+          await new Promise((resolve) => setTimeout(resolve, delay))
         }
       }
 
@@ -619,7 +761,7 @@ export function StargateView(props: {
 
       cleanups.push(() => {
         ctx.signal.removeEventListener("abort", stopSteps)
-        steps.abort()
+        stopSteps()
       })
     }
 
@@ -649,258 +791,170 @@ export function StargateView(props: {
       <style>{CSS}</style>
       <canvas ref={canvas} class="csg-canvas" />
       <Show when={settings()}>
-        <div class="csg-settings">
-          <div class="csg-settings-head">
-            <span class="csg-settings-title">Настройки</span>
-            <div class="csg-tests">
-              <button
-                type="button"
-                class="csg-test"
-                title="Тест: луч снизу"
-                onClick={() => api?.testFromBelow()}
-              >
-                ↑
-              </button>
-              <button
-                type="button"
-                class="csg-test"
-                title="Тест: луч сверху"
-                onClick={() => api?.testFromAbove()}
-              >
-                ↓
-              </button>
-              <button
-                type="button"
-                class="csg-test csg-test--sub"
-                title="Тест: сабагентный луч снизу · можно нажимать много раз"
-                onClick={() => api?.testSubagentBelow()}
-              >
-                S↑
-              </button>
-              <button
-                type="button"
-                class="csg-test csg-test--sub"
-                title="Тест: сабагентный луч сверху · можно нажимать много раз"
-                onClick={() => api?.testSubagentAbove()}
-              >
-                S↓
-              </button>
-              <button
-                type="button"
-                class={`csg-test csg-test--auto${auto() ? " csg-test--on" : ""}`}
-                title="A: периодически выпускать случайные лучи"
-                aria-pressed={auto()}
-                onClick={toggleAuto}
-              >
-                A
-              </button>
+        <Portal mount={document.body}>
+          <div class="csgm-layer">
+            <div class="csgm-backdrop" onClick={closeSettings} />
+            <div class="csgm" role="dialog" aria-modal="true" aria-label="Настройки Stargate">
+              <div class="csgm-head">
+                <span class="csgm-title">Настройки Stargate</span>
+                <div class="csg-tests csgm-tests">
+                  <button
+                    type="button"
+                    class="csg-test"
+                    title="Тест: луч снизу"
+                    onClick={() => api?.testFromBelow()}
+                  >
+                    ↑
+                  </button>
+                  <button
+                    type="button"
+                    class="csg-test"
+                    title="Тест: луч сверху"
+                    onClick={() => api?.testFromAbove()}
+                  >
+                    ↓
+                  </button>
+                  <button
+                    type="button"
+                    class="csg-test csg-test--sub"
+                    title="Тест: сабагентный луч снизу · можно нажимать много раз"
+                    onClick={() => api?.testSubagentBelow()}
+                  >
+                    S↑
+                  </button>
+                  <button
+                    type="button"
+                    class="csg-test csg-test--sub"
+                    title="Тест: сабагентный луч сверху · можно нажимать много раз"
+                    onClick={() => api?.testSubagentAbove()}
+                  >
+                    S↓
+                  </button>
+                  <button
+                    type="button"
+                    class={`csg-test csg-test--auto${auto() ? " csg-test--on" : ""}`}
+                    title="Периодически выпускать случайные лучи"
+                    aria-pressed={auto()}
+                    onClick={toggleAuto}
+                  >
+                    A
+                  </button>
+                </div>
+                <button type="button" class="csgm-close" title="Закрыть" onClick={closeSettings}>
+                  ×
+                </button>
+              </div>
+
+              <div class="csgm-body">
+                <div class="csgm-col">
+                  <Section title="Мембрана">
+                    {num("film", "opacity", "Свечение", 0, 1, 0.01)}
+                    {num("film", "spread", "Размах", 0.5, 10, 0.1)}
+                    {num("film", "tear", "Разрыв", 0.05, 3, 0.01)}
+                    {num("film", "tearLife", "Заживление, с", 0.2, 6, 0.1)}
+                    {clr("film", "color", "Цвет")}
+                  </Section>
+
+                  <Section title="Поле">
+                    {num("field", "wobble", "Прогиб", 0, 0.3, 0.005)}
+                    {num("field", "radius", "Радиус", 0.2, 6, 0.05)}
+                    {num("field", "speed", "Скорость", 1, 200, 1)}
+                    {num("field", "damping", "Затухание", 0.1, 30, 0.1)}
+                    {num("field", "memory", "Память", 0.1, 10, 0.1)}
+                  </Section>
+
+                  <Section title="Туман">
+                    {num("fog", "density", "Плотность", 0, 2, 0.01)}
+                    {num("fog", "opacity", "Непрозрачность", 0, 1, 0.01)}
+                    {num("fog", "life", "Жизнь, с", 0.3, 8, 0.1)}
+                    {num("fog", "gather", "Притяжение", 0, 2, 0.05)}
+                    {num("fog", "hold", "Удержание", 0, 1, 0.01)}
+                    {num("fog", "scale", "Масштаб", 0.2, 8, 0.05)}
+                    {num("fog", "layers", "Слои", 1, 4, 1)}
+                    {num("fog", "thickness", "Толщина", 0, 1.5, 0.01)}
+                    {num("fog", "thicken", "Сгущение", 0, 3, 0.05)}
+                    {num("fog", "relax", "Релаксация", 0.05, 3, 0.05)}
+                    {num("fog", "damp", "Затухание", 0.5, 12, 0.1)}
+                    {num("fog", "puffs", "Клубы", 0, 80, 1)}
+                    {clr("fog", "color", "Цвет")}
+                  </Section>
+
+                  <Section title="Искры">
+                    {num("motes", "size", "Размер", 0.005, 0.4, 0.005)}
+                    {num("motes", "life", "Жизнь, с", 0.15, 5, 0.05)}
+                    {num("motes", "burst", "Количество", 0, 400, 1)}
+                    {num("motes", "speed", "Скорость", 0, 8, 0.05)}
+                    {num("motes", "spread", "Разброс", 0, 3, 0.05)}
+                    {num("motes", "drag", "Торможение", 0, 12, 0.1)}
+                    {num("motes", "rise", "Подъём", -3, 6, 0.05)}
+                    {num("motes", "wake", "След", 0, 400, 1)}
+                  </Section>
+
+                  <Section title="Камера">
+                    {num("camera", "zoom", "Зум", 0.2, 4, 0.01)}
+                    {num("camera", "minZoom", "Мин. зум", 0.2, 4, 0.01)}
+                    {num("camera", "maxZoom", "Макс. зум", 0.3, 6, 0.01)}
+                    {num("camera", "drift", "Дрейф", 0, 1.5, 0.01)}
+                    {num("camera", "driftSpeed", "Скорость дрейфа", 0, 4, 0.01)}
+                  </Section>
+                </div>
+
+                <div class="csgm-col">
+                  <Section title="Луч">
+                    {clr("beam", "color", "Цвет")}
+                    {clr("beam", "coreColor", "Ядро")}
+                    {num("beam", "radius", "Толщина", 0.01, 1, 0.005)}
+                    {num("beam", "coreRadius", "Ядро, толщина", 0.004, 1, 0.002)}
+                    {num("beam", "length", "Длина", 0.5, 12, 0.1)}
+                    {num("beam", "chargeTime", "Заряд, с", 0.1, 8, 0.1)}
+                    {num("beam", "descendTime", "Спуск, с", 0.05, 5, 0.05)}
+                    {num("beam", "pierceTime", "Пробитие, с", 0.05, 5, 0.05)}
+                    {num("beam", "fadeTime", "Затухание, с", 0.05, 5, 0.05)}
+                    {num("beam", "impactKick", "Толчок", 0, 0.4, 0.005)}
+                    {num("beam", "falloff", "Фокус свечения", 0.1, 6, 0.05)}
+                    {clr("beam", "impactColor", "Цвет вспышки")}
+                    {num("beam", "impactSize", "Размер вспышки", 0.05, 3, 0.01)}
+                    {num("beam", "impactOpacity", "Яркость вспышки", 0, 1, 0.01)}
+                    {num("beam", "impactRadiusMin", "Радиус мин.", 0, 8, 0.05)}
+                    {num("beam", "impactRadiusMax", "Радиус макс.", 0, 8, 0.05)}
+                  </Section>
+
+                  <Section title="Запуск">
+                    {clr("launch", "color", "Цвет")}
+                    {clr("launch", "coreColor", "Ядро")}
+                    {num("launch", "radius", "Толщина", 0.01, 1, 0.005)}
+                    {num("launch", "coreRadius", "Ядро, толщина", 0.004, 1, 0.002)}
+                    {num("launch", "length", "Длина", 0.5, 12, 0.1)}
+                    {num("launch", "riseTime", "Подъём, с", 0.05, 5, 0.05)}
+                    {num("launch", "fadeTime", "Затухание, с", 0.05, 5, 0.05)}
+                    {num("launch", "falloff", "Фокус свечения", 0.1, 6, 0.05)}
+                    {num("launch", "radiusMin", "Радиус мин.", 0, 8, 0.05)}
+                    {num("launch", "radiusMax", "Радиус макс.", 0, 8, 0.05)}
+                  </Section>
+
+                  <Section title="Суб-агенты">
+                    {num("subagent", "scale", "Масштаб", 0.1, 1, 0.01)}
+                    {num("subagent", "max", "Максимум", 1, 12, 1)}
+                  </Section>
+
+                  <Section title="Окно">
+                    {num("window", "minHeight", "Мин. высота", 100, 1400, 1)}
+                  </Section>
+                </div>
+              </div>
+
+              <div class="csgm-foot">
+                <span class="csgm-note">Изменения сохраняются в 2d-stargate.config.json</span>
+                <button type="button" class="csgm-btn" onClick={reset}>
+                  Сбросить
+                </button>
+                <button type="button" class="csgm-btn csgm-btn--primary" onClick={closeSettings}>
+                  Готово
+                </button>
+              </div>
             </div>
           </div>
-          <div class="csg-tabs">
-            <button
-              type="button"
-              class={`csg-tab${tab() === "film" ? " csg-tab--on" : ""}`}
-              onClick={() => setTab("film")}
-            >
-              Мембр.
-            </button>
-            <button
-              type="button"
-              class={`csg-tab${tab() === "field" ? " csg-tab--on" : ""}`}
-              onClick={() => setTab("field")}
-            >
-              Поле
-            </button>
-            <button
-              type="button"
-              class={`csg-tab${tab() === "fog" ? " csg-tab--on" : ""}`}
-              onClick={() => setTab("fog")}
-            >
-              Туман
-            </button>
-            <button
-              type="button"
-              class={`csg-tab${tab() === "beam" ? " csg-tab--on" : ""}`}
-              onClick={() => setTab("beam")}
-            >
-              Луч
-            </button>
-            <button
-              type="button"
-              class={`csg-tab${tab() === "motes" ? " csg-tab--on" : ""}`}
-              onClick={() => setTab("motes")}
-            >
-              Искры
-            </button>
-            <button
-              type="button"
-              class={`csg-tab${tab() === "scene" ? " csg-tab--on" : ""}`}
-              onClick={() => setTab("scene")}
-            >
-              Сцена
-            </button>
-          </div>
-          <div class="csg-settings-body">
-            <Show when={tab() === "film"}>
-              <Slider
-                label="Свечение"
-                value={config().film.opacity}
-                min={0}
-                max={1}
-                step={0.01}
-                onChange={(value) => tweak("film", "opacity", value)}
-              />
-              <Slider
-                label="Размах"
-                value={config().film.spread}
-                min={0.5}
-                max={10}
-                step={0.1}
-                onChange={(value) => tweak("film", "spread", value)}
-              />
-              <Slider
-                label="Разрыв"
-                value={config().film.tear}
-                min={0.05}
-                max={3}
-                step={0.01}
-                onChange={(value) => tweak("film", "tear", value)}
-              />
-              <ColorField
-                label="Цвет"
-                value={config().film.color}
-                onChange={(value) => tweak("film", "color", value)}
-              />
-            </Show>
-
-            <Show when={tab() === "field"}>
-              <Slider
-                label="Прогиб"
-                value={config().field.wobble}
-                min={0}
-                max={0.3}
-                step={0.005}
-                onChange={(value) => tweak("field", "wobble", value)}
-              />
-              <Slider
-                label="Радиус"
-                value={config().field.radius}
-                min={0.2}
-                max={6}
-                step={0.05}
-                onChange={(value) => tweak("field", "radius", value)}
-              />
-              <Slider
-                label="Память"
-                value={config().field.memory}
-                min={0.1}
-                max={10}
-                step={0.1}
-                onChange={(value) => tweak("field", "memory", value)}
-              />
-            </Show>
-
-            <Show when={tab() === "fog"}>
-              <Slider
-                label="Плотность"
-                value={config().fog.density}
-                min={0}
-                max={2}
-                step={0.01}
-                onChange={(value) => tweak("fog", "density", value)}
-              />
-              <Slider
-                label="Непрозр."
-                value={config().fog.opacity}
-                min={0}
-                max={1}
-                step={0.01}
-                onChange={(value) => tweak("fog", "opacity", value)}
-              />
-              <ColorField
-                label="Цвет"
-                value={config().fog.color}
-                onChange={(value) => tweak("fog", "color", value)}
-              />
-            </Show>
-
-            <Show when={tab() === "beam"}>
-              <Slider
-                label="Заряд"
-                value={config().beam.chargeTime}
-                min={0.1}
-                max={8}
-                step={0.1}
-                onChange={(value) => tweak("beam", "chargeTime", value)}
-              />
-              <Slider
-                label="Толщина"
-                value={config().beam.radius}
-                min={0.01}
-                max={1}
-                step={0.005}
-                onChange={(value) => tweak("beam", "radius", value)}
-              />
-              <Slider
-                label="Вспышка"
-                value={config().beam.impactSize}
-                min={0.05}
-                max={3}
-                step={0.01}
-                onChange={(value) => tweak("beam", "impactSize", value)}
-              />
-              <ColorField
-                label="Цвет"
-                value={config().beam.color}
-                onChange={(value) => tweak("beam", "color", value)}
-              />
-            </Show>
-
-            <Show when={tab() === "motes"}>
-              <Slider
-                label="Размер"
-                value={config().motes.size}
-                min={0.005}
-                max={0.4}
-                step={0.005}
-                onChange={(value) => tweak("motes", "size", value)}
-              />
-              <Slider
-                label="Жизнь"
-                value={config().motes.life}
-                min={0.15}
-                max={5}
-                step={0.05}
-                onChange={(value) => tweak("motes", "life", value)}
-              />
-            </Show>
-
-            <Show when={tab() === "scene"}>
-              <Slider
-                label="Субагенты"
-                value={config().subagent.scale}
-                min={0.1}
-                max={1}
-                step={0.01}
-                onChange={(value) => tweak("subagent", "scale", value)}
-              />
-              <Slider
-                label="Дрейф"
-                value={config().camera.drift}
-                min={0}
-                max={0.5}
-                step={0.005}
-                onChange={(value) => tweak("camera", "drift", value)}
-              />
-            </Show>
-          </div>
-          <div class="csg-settings-foot">
-            <span>В конфиг</span>
-            <button type="button" class="csg-reset" onClick={reset}>
-              Сброс
-            </button>
-          </div>
-        </div>
+        </Portal>
       </Show>
       <Show when={failed()}>
         <div class="csg-fallback">Canvas 2D недоступен</div>

@@ -133,10 +133,10 @@ export type Strike = {
 }
 
 export type StargateScene = {
-  /** The request goes out: a beam shoots up, then the fire strike charges. */
-  launch(): void
-  /** The step ended: the fire beam breaks through the disc. */
-  beamPierce(): void
+  /** A top-level session started a step: its own full-size beam pair. */
+  sessionStarted(id: string): void
+  /** That session's step ended: its full-size beam breaks through. */
+  sessionEnded(id: string): void
   /** A subagent's step started: its own smaller beam pair. */
   subagentStarted(id: string): void
   /** A subagent's step ended: its smaller beam breaks through. */

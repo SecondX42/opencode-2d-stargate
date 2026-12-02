@@ -1,5 +1,5 @@
 import { usePlugin } from "@opencode/plugin/gui"
-import { Show, createSignal, onCleanup, onMount } from "solid-js"
+import { Show, createEffect, createSignal, onCleanup, onMount } from "solid-js"
 import { Portal } from "solid-js/web"
 import { DEFAULT_CONFIG, normalizeConfig } from "../config"
 import { Stargate } from "../rpc"
@@ -12,9 +12,12 @@ const MARGIN = 16
 const STORAGE_KEY = "2d-stargate:floating-position"
 const SIZE_KEY = "2d-stargate:floating-size"
 const OPEN_KEY = "2d-stargate:open"
+const LIMITS_SELECTOR = '[data-go-limits="sidebar"]'
+const DOCK_GAP = 12
 
 type Position = { x: number; y: number }
 type Size = { w: number; h: number }
+type DockBox = { left: number; top: number; width: number }
 
 const readOpen = (): boolean => {
   try {
@@ -36,6 +39,19 @@ export const setFloatingOpen = (value: boolean) => {
   } catch {}
 }
 
+/** Geometry of the OpenCode Go limits widget, or null while it is not in the sidebar. */
+const limitsBox = (): DockBox | null => {
+  const element = document.querySelector<HTMLElement>(LIMITS_SELECTOR)
+  if (!element) return null
+  const rect = element.getBoundingClientRect()
+  if (rect.width < 80 || rect.height <= 0) return null
+  return {
+    left: Math.round(rect.left),
+    top: Math.round(rect.bottom + DOCK_GAP),
+    width: Math.round(rect.width),
+  }
+}
+
 const clamp = (value: number, min: number, max: number) =>
   Math.min(max, Math.max(min, value))
 
@@ -50,12 +66,6 @@ const readPosition = (): Position | null => {
   } catch {
     return null
   }
-}
-
-const savePosition = (position: Position) => {
-  try {
-    localStorage.setItem(STORAGE_KEY, JSON.stringify(position))
-  } catch {}
 }
 
 const clampSize = (size: Size, min: Size): Size => {
@@ -124,11 +134,6 @@ const CSS = `
   color: var(--v2-text-text-base, #9fc9ee);
   font: 11px/1.3 ui-monospace, SFMono-Regular, Menlo, monospace;
   pointer-events: auto;
-  cursor: grab;
-}
-
-.csf:active {
-  cursor: grabbing;
 }
 
 .csf,
@@ -218,7 +223,6 @@ const CSS = `
 function FloatingWindow() {
   const ctx = usePlugin()
   let root: HTMLDivElement | undefined
-  let detachDrag: (() => void) | null = null
   let detachResize: (() => void) | null = null
 
   // Start at the absolute floor, not at the config defaults: the first viewport
@@ -228,10 +232,29 @@ function FloatingWindow() {
   const [size, setSize] = createSignal(
     readSize() ?? clampSize({ w: WIDTH, h: HEIGHT }, SIZE_FLOOR),
   )
-  const [position, setPosition] = createSignal(
+  const [position] = createSignal(
     fit(readPosition() ?? defaultPosition(size().w, size().h), size().w, size().h),
   )
   const [settings, setSettings] = createSignal(false)
+  const [dockBox, setDockBox] = createSignal<DockBox | null>(null)
+  let reserved: HTMLElement | null = null
+
+  const refreshDock = () => setDockBox(limitsBox())
+
+  // Reserve the docked card's height below the limits widget, so the session
+  // list starts under the window instead of behind it. The margin lives on the
+  // widget host and is cleared when the widget or this plugin goes away.
+  createEffect(() => {
+    const box = dockBox()
+    const anchor = box ? document.querySelector<HTMLElement>(LIMITS_SELECTOR) : null
+    if (reserved && reserved !== anchor) {
+      reserved.style.marginBottom = ""
+      reserved = null
+    }
+    if (!anchor || !box) return
+    anchor.style.marginBottom = `${size().h + DOCK_GAP + 8}px`
+    reserved = anchor
+  })
 
   const session = () => ctx.sessions.current()?.id ?? ""
 
@@ -246,7 +269,6 @@ function FloatingWindow() {
 
   const persist = () => {
     persistSize(size())
-    savePosition(position())
   }
 
   onMount(() => {
@@ -259,7 +281,6 @@ function FloatingWindow() {
         setMinSize(min)
         const next = clampSize(size(), min)
         setSize(next)
-        setPosition((current) => fit(current, next.w, next.h))
         persistSize(next)
       } catch {
         setMinSize({ w: DEFAULT_CONFIG.window.minWidth, h: DEFAULT_CONFIG.window.minHeight })
@@ -269,99 +290,73 @@ function FloatingWindow() {
     const onViewportResize = () => {
       const next = clampSize(size(), minSize())
       setSize(next)
-      setPosition((current) => fit(current, next.w, next.h))
     }
     onViewportResize()
 
-    const onKey = (event: KeyboardEvent) => {
-      if (event.key === "Escape") setFloatingOpen(false)
+    // Follow the OpenCode Go limits widget: dock the window right below it and
+    // keep it there when the sidebar, window, or widget changes.
+    let dockTimer: ReturnType<typeof setTimeout> | undefined
+    let dockedAnchor: HTMLElement | null = null
+    const anchorObserver = new ResizeObserver(() => refreshDock())
+    const bindAnchor = () => {
+      const element = document.querySelector<HTMLElement>(LIMITS_SELECTOR)
+      if (element === dockedAnchor) return
+      anchorObserver.disconnect()
+      dockedAnchor = element
+      if (element) anchorObserver.observe(element)
     }
+    const scheduleDock = () => {
+      if (dockTimer !== undefined) return
+      dockTimer = setTimeout(() => {
+        dockTimer = undefined
+        bindAnchor()
+        refreshDock()
+      }, 60)
+    }
+    const dockObserver = new MutationObserver(scheduleDock)
+    dockObserver.observe(document.body, { childList: true, subtree: true })
+    bindAnchor()
+    refreshDock()
 
     const onVisibility = () => {
       if (document.visibilityState === "hidden") persist()
     }
 
     window.addEventListener("resize", onViewportResize)
-    window.addEventListener("keydown", onKey)
+    window.addEventListener("resize", scheduleDock)
     window.addEventListener("pagehide", persist)
     document.addEventListener("visibilitychange", onVisibility)
     onCleanup(() => {
       window.removeEventListener("resize", onViewportResize)
-      window.removeEventListener("keydown", onKey)
+      window.removeEventListener("resize", scheduleDock)
       window.removeEventListener("pagehide", persist)
       document.removeEventListener("visibilitychange", onVisibility)
-      detachDrag?.()
+      if (dockTimer !== undefined) clearTimeout(dockTimer)
+      dockObserver.disconnect()
+      anchorObserver.disconnect()
+      if (reserved) {
+        reserved.style.marginBottom = ""
+        reserved = null
+      }
       detachResize?.()
     })
   })
 
   /**
-   * Drag is driven by window-level listeners instead of pointer capture on the
-   * grip. Solid delegates pointer events, so `currentTarget` inside the handler
-   * is not reliably the 24px grip; without this the pointer left the grip after
-   * a few pixels and the window stopped following.
+   * Resizing follows the pointer from the bottom-right corner. The width stays
+   * pinned to the docked sidebar column while the limits widget is present.
    */
-  const beginDrag = (event: PointerEvent) => {
-    if (event.button !== 0) return
-    event.preventDefault()
-    event.stopPropagation()
-
-    const start = position()
-    const offsetX = event.clientX - start.x
-    const offsetY = event.clientY - start.y
-    const pointerId = event.pointerId
-
-    const move = (moveEvent: PointerEvent) => {
-      if (moveEvent.pointerId !== pointerId) return
-      moveEvent.preventDefault()
-      setPosition(
-        fit(
-          {
-            x: moveEvent.clientX - offsetX,
-            y: moveEvent.clientY - offsetY,
-          },
-          root?.offsetWidth ?? WIDTH,
-          root?.offsetHeight ?? HEIGHT,
-        ),
-      )
-    }
-
-    const detach = () => {
-      window.removeEventListener("pointermove", move, true)
-      window.removeEventListener("pointerup", end, true)
-      window.removeEventListener("pointercancel", end, true)
-      if (detachDrag === detach) detachDrag = null
-    }
-
-    const end = (endEvent: PointerEvent) => {
-      if (endEvent.pointerId !== pointerId) return
-      detach()
-      savePosition(position())
-    }
-
-    detachDrag?.()
-    detachDrag = detach
-    window.addEventListener("pointermove", move, true)
-    window.addEventListener("pointerup", end, true)
-    window.addEventListener("pointercancel", end, true)
-
-    // The window listeners already do the work; capture is only a nicety for
-    // pointers that leave the app window while the button is held.
-    const target = event.target
-    if (target instanceof Element) {
-      try {
-        target.setPointerCapture(pointerId)
-      } catch {}
-    }
-  }
-
-  /** Resizing follows the pointer from the bottom-right corner. */
   const beginResize = (event: PointerEvent) => {
     if (event.button !== 0) return
     event.preventDefault()
     event.stopPropagation()
 
-    const start = { x: event.clientX, y: event.clientY, w: size().w, h: size().h }
+    const start = {
+      x: event.clientX,
+      y: event.clientY,
+      w: dockBox()?.width ?? size().w,
+      h: size().h,
+    }
     const pointerId = event.pointerId
 
     const move = (moveEvent: PointerEvent) => {
@@ -369,13 +364,12 @@ function FloatingWindow() {
       moveEvent.preventDefault()
       const next = clampSize(
         {
-          w: start.w + moveEvent.clientX - start.x,
+          w: dockBox()?.width ?? start.w + moveEvent.clientX - start.x,
           h: start.h + moveEvent.clientY - start.y,
         },
         minSize(),
       )
       setSize(next)
-      setPosition((current) => fit(current, next.w, next.h))
       // Persist while dragging too: the pointerup can be lost when the cursor
       // leaves the app window or the window closes right after resizing.
       persistSize(next)
@@ -392,7 +386,6 @@ function FloatingWindow() {
       if (endEvent.pointerId !== pointerId) return
       detach()
       persistSize(size())
-      savePosition(position())
     }
 
     detachResize?.()
@@ -409,43 +402,14 @@ function FloatingWindow() {
     }
   }
 
-  const resetPosition = () => {
-    const next = fit(defaultPosition(size().w, size().h), size().w, size().h)
-    setPosition(next)
-    savePosition(next)
-  }
-
-  /**
-   * Everything that is not a control drags the window. The settings panel is
-   * excluded as a whole so its backdrop can be used for scrolling and selecting,
-   * and form controls keep their normal click/drag behavior.
-   */
-  const fromControl = (event: Event) => {
-    const target = event.target
-    return (
-      target instanceof Element &&
-      !!target.closest(
-        "button, input, textarea, select, a, label, .csg-settings, .csf-resize",
-      )
-    )
-  }
-
   return (
     <div
       ref={root}
       class="csf"
-      onPointerDown={(event) => {
-        if (fromControl(event)) return
-        beginDrag(event)
-      }}
-      onDblClick={(event) => {
-        if (fromControl(event)) return
-        resetPosition()
-      }}
       style={{
-        left: `${position().x}px`,
-        top: `${position().y}px`,
-        width: `${size().w}px`,
+        left: `${dockBox()?.left ?? position().x}px`,
+        top: `${dockBox()?.top ?? position().y}px`,
+        width: `${dockBox()?.width ?? size().w}px`,
         height: `${size().h}px`,
         "max-width": "calc(100vw - 16px)",
         "max-height": "calc(100vh - 16px)",
@@ -466,16 +430,6 @@ function FloatingWindow() {
         >
           ⚙
         </button>
-        <button
-          type="button"
-          class="csf-tool"
-          title={ctx.t("window.close")}
-          aria-label={ctx.t("window.close")}
-          onPointerDown={(event) => event.stopPropagation()}
-          onClick={() => setFloatingOpen(false)}
-        >
-          ×
-        </button>
       </div>
       <div
         class="csf-resize"
@@ -485,7 +439,12 @@ function FloatingWindow() {
         onPointerDown={beginResize}
       />
       <div class="csf-body">
-        <StargateView session={session} compact settingsOpen={settings} />
+        <StargateView
+          session={session}
+          compact
+          settingsOpen={settings}
+          onCloseSettings={() => setSettings(false)}
+        />
       </div>
     </div>
   )

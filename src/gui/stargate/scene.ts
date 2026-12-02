@@ -55,23 +55,7 @@ export function createStargateScene(
     fire: createMoteField(textures, config.beam.impactColor, config.motes, 640),
   }
 
-  const main = createStrike(
-    textures,
-    motes,
-    frame,
-    config,
-    1,
-    () => onImpact?.(config.beam.impactKick),
-    (amount, x, z) => {
-      if (x !== undefined && z !== undefined) film.stress(amount, x, z)
-    },
-    fogFor(1),
-    (x, z) => film.tear(x, z),
-  )
-
-  // Test-only pairs driven by the panel buttons. Every press gets its own strike
-  // so a test button never disturbs the real session strike or another test.
-  const newTestMain = () =>
+  const newMainStrike = () =>
     createStrike(
       textures,
       motes,
@@ -85,6 +69,34 @@ export function createStargateScene(
       fogFor(1),
       (x, z) => film.tear(x, z),
     )
+
+  // Every top-level session gets its own full-size pair, so two chats that
+  // stream at the same time leave two independent beams on the disc. The cap
+  // only exists so a long-lived app cannot grow the pool forever.
+  const SESSION_MAX = 12
+  const sessions = new Map<string, Strike>()
+
+  const dropSession = (id: string) => {
+    const strike = sessions.get(id)
+    if (!strike) return
+    strike.dispose()
+    sessions.delete(id)
+  }
+
+  const sessionStrike = (id: string) => {
+    const existing = sessions.get(id)
+    if (existing) return existing
+
+    while (sessions.size >= SESSION_MAX) {
+      const oldest = sessions.keys().next().value
+      if (oldest === undefined) break
+      dropSession(oldest)
+    }
+
+    const strike = newMainStrike()
+    sessions.set(id, strike)
+    return strike
+  }
 
   // Full-scale test beams: each press adds an independent pair, so five quick
   // clicks leave five beams on the disc. Only the oldest one is dropped once
@@ -105,7 +117,7 @@ export function createStargateScene(
 
     testMainId += 1
     const id = `test-main:${testMainId}`
-    const strike = newTestMain()
+    const strike = newMainStrike()
     testMains.set(id, strike)
     return strike
   }
@@ -217,18 +229,18 @@ export function createStargateScene(
   }
 
   const drawStrikes = (ctx: CanvasRenderingContext2D, view: Viewport) => {
-    main.draw(ctx, view)
+    for (const strike of sessions.values()) strike.draw(ctx, view)
     for (const strike of testMains.values()) strike.draw(ctx, view)
     for (const strike of subs.values()) strike.draw(ctx, view)
     for (const strike of testSubs.values()) strike.draw(ctx, view)
   }
 
   return {
-    launch() {
-      main.launch()
+    sessionStarted(id) {
+      sessionStrike(id).launch()
     },
-    beamPierce() {
-      main.pierce()
+    sessionEnded(id) {
+      sessions.get(id)?.pierce()
     },
     subagentStarted(id) {
       sub(id).launch()
@@ -271,7 +283,7 @@ export function createStargateScene(
       motes.launch.apply(config.launch.color)
       motes.fire.apply(config.beam.impactColor)
 
-      main.apply()
+      for (const strike of sessions.values()) strike.apply()
       for (const strike of testMains.values()) strike.apply()
       for (const strike of subs.values()) strike.apply()
       for (const strike of testSubs.values()) strike.apply()
@@ -284,7 +296,7 @@ export function createStargateScene(
         view.height / (2 * Math.max(0.001, view.unit * view.lift)) + 1.5,
       )
 
-      main.update(delta)
+      for (const strike of sessions.values()) strike.update(delta)
 
       for (let index = pendingTestPierces.length - 1; index >= 0; index -= 1) {
         const pending = pendingTestPierces[index]
@@ -316,15 +328,16 @@ export function createStargateScene(
       motes.fire.draw(ctx, view)
     },
     dispose() {
+      for (const strike of sessions.values()) strike.dispose()
       for (const strike of testMains.values()) strike.dispose()
       for (const strike of subs.values()) strike.dispose()
       for (const strike of testSubs.values()) strike.dispose()
+      sessions.clear()
       testMains.clear()
       subs.clear()
       testSubs.clear()
       pendingTestPierces.length = 0
 
-      main.dispose()
       motes.launch.dispose()
       motes.fire.dispose()
       fog.dispose()

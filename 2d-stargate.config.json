@@ -8,12 +8,12 @@
     ]
   },
   "window": {
-    "minWidth": 240,
+    "minWidth": 210,
     "minHeight": 160
   },
   "film": {
     "color": "#7fdcff",
-    "opacity": 0.36,
+    "opacity": 0.99,
     "spread": 4.6,
     "tear": 0.55,
     "tearLife": 1.2

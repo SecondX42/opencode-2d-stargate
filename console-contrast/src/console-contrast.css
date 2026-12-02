@@ -1,0 +1,169 @@
+/*
+ * Console-style markdown for assistant replies.
+ *
+ * The terminal prints markdown as plain monospace text: headings keep the body
+ * size and are only bold and colored, list markers are dashes, inline code is
+ * flat colored text, and blocks sit one line apart. The desktop transcript
+ * scales headings, uses sans-serif prose and paints inline code as a pill, so
+ * the same reply reads very differently.
+ *
+ * Colors are the console palette sampled from the terminal screenshot, so the
+ * transcript matches the console exactly instead of the muted desktop theme
+ * tokens. Change the `--cc-*` values below to re-tune the whole transcript.
+ */
+
+[data-component=text-part] [data-component=markdown] {
+  /* Console palette (dark). These are the exact terminal colors. */
+  --cc-text: #eeeeee;
+  --cc-heading: #9d7cd8;
+  --cc-strong: #f5a742;
+  --cc-code: #7fd88f;
+  --cc-link: #fab283;
+  --cc-emph: #e5c07b;
+  --cc-rule: #888888;
+
+  color: var(--cc-text) !important;
+  font-family: var(--font-family-mono);
+  /* Terminal metrics: bigger glyphs and tighter lines than desktop prose. */
+  font-size: 16px;
+  font-weight: 400;
+  line-height: 1.32;
+
+  /* Flat inline code: no chip background, one code color like the terminal. */
+  --markdown-inline-code-bg-mix: 0%;
+  --markdown-inline-code-path-color: var(--cc-code);
+}
+
+/* Body text keeps the console white even if the app colors the blocks itself. */
+[data-component=text-part] [data-component=markdown] :is(p, li, ul, ol, td) {
+  color: var(--cc-text) !important;
+}
+
+/* Headings: body size, bold, colored — the TUI never scales them up. */
+[data-component=text-part] [data-component=markdown] :is(h1, h2, h3, h4, h5, h6) {
+  color: var(--cc-heading);
+  font-size: inherit;
+  font-weight: var(--font-weight-bold);
+  line-height: inherit;
+  margin: 0.6em 0 0.15em;
+}
+
+[data-component=text-part] [data-component=markdown] :is(strong, b) {
+  color: var(--cc-strong);
+  font-weight: var(--font-weight-bold);
+}
+
+[data-component=text-part] [data-component=markdown] em {
+  color: var(--cc-emph);
+}
+
+[data-component=text-part] [data-component=markdown] a {
+  color: var(--cc-link);
+  text-decoration: underline;
+  text-decoration-thickness: 1px;
+  text-underline-offset: 2px;
+}
+
+[data-component=text-part] [data-component=markdown] a:hover {
+  color: var(--cc-link);
+  opacity: 0.85;
+}
+
+/*
+ * Inline code is a single green, exactly like the console. The desktop
+ * highlighter colors snippets by content (paths, hex colors, CSS variables),
+ * so the color is forced on the element and on any highlighted spans inside.
+ */
+[data-component=text-part] [data-component=markdown] :not(pre) > code,
+[data-component=text-part] [data-component=markdown] :not(pre) > code * {
+  color: var(--cc-code) !important;
+  background: none !important;
+  padding: 0;
+}
+
+/* Lists: dash markers, terminal indent, no gaps between items. */
+[data-component=text-part] [data-component=markdown] ul {
+  margin: 0 0 0.6em;
+  padding-inline-start: 1.25em;
+  list-style-type: "- ";
+}
+
+[data-component=text-part] [data-component=markdown] ol {
+  margin: 0 0 0.6em;
+  padding-inline-start: 1.75em;
+}
+
+[data-component=text-part] [data-component=markdown] li {
+  margin-bottom: 0;
+}
+
+[data-component=text-part] [data-component=markdown] li > ul,
+[data-component=text-part] [data-component=markdown] li > ol {
+  margin: 0;
+  padding-inline-start: 1.25em;
+}
+
+/* The terminal prints markers in the body color, not in an accent color. */
+[data-component=text-part] [data-component=markdown] li::marker {
+  color: var(--cc-text);
+}
+
+/* Blocks are separated by roughly one blank line, as in the transcript. */
+[data-component=text-part] [data-component=markdown] p {
+  margin: 0 0 0.6em;
+}
+
+[data-component=text-part] [data-component=markdown] blockquote {
+  color: var(--cc-emph);
+  border-inline-start-color: var(--cc-rule);
+  margin: 0 0 0.6em;
+  padding-inline-start: 1ch;
+}
+
+[data-component=text-part] [data-component=markdown] hr {
+  border-color: var(--cc-rule);
+  margin: 1em 0;
+}
+
+/* Tables: the terminal draws a plain full grid, not a raised card. */
+[data-component=text-part] [data-component=markdown] [data-component=markdown-table] {
+  background: none;
+  box-shadow: none;
+  border-radius: 0;
+  padding: 0;
+  margin: 0.6em 0;
+}
+
+[data-component=text-part] [data-component=markdown] table {
+  border-collapse: collapse;
+  border-spacing: 0;
+  font-size: inherit;
+  font-weight: inherit;
+  line-height: inherit;
+  color: var(--cc-text);
+}
+
+[data-component=text-part] [data-component=markdown] tbody,
+[data-component=text-part] [data-component=markdown] tbody tr td {
+  background: none;
+  box-shadow: none;
+  border-radius: 0;
+}
+
+[data-component=text-part] [data-component=markdown] tbody tr td,
+[data-component=text-part] [data-component=markdown] :is(th, td) {
+  border: 1px solid var(--cc-rule);
+  padding: 0.25em 0.6em;
+  text-align: start;
+  vertical-align: top;
+}
+
+[data-component=text-part] [data-component=markdown] th {
+  color: var(--cc-heading);
+  font-weight: var(--font-weight-regular);
+}
+
+[data-component=text-part] [data-component=markdown] th code,
+[data-component=text-part] [data-component=markdown] th code * {
+  color: var(--cc-code) !important;
+}

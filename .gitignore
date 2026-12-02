@@ -1,0 +1,16 @@
+node_modules/
+context-stargate/
+
+# The root package is local tooling, not part of the plugin collection.
+/package.json
+/package-lock.json
+
+.DS_Store
+Thumbs.db
+*.local
+
+# Local preview output
+preview/shot-*.png
+preview/vite.log
+preview/frames/
+preview/demo.html

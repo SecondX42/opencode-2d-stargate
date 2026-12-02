@@ -588,6 +588,8 @@ export function StargateView(props: {
     let frame = 0
     let last = performance.now()
     let onScreen = true
+    let stream: AbortController | null = null
+    let resumeAt = 0
 
     const stop = () => {
       if (frame === 0) return
@@ -648,8 +650,17 @@ export function StargateView(props: {
       cleanups.push(() => intersectionObserver.disconnect())
 
       const onVisibility = () => {
-        if (document.hidden) stop()
-        else if (onScreen) start()
+        if (document.hidden) {
+          // Drop the live stream while the window is hidden. Otherwise the
+          // desktop event source keeps queueing steps and every queued start
+          // would fire at once when the window comes back.
+          stream?.abort()
+          stop()
+          return
+        }
+        // Ignore the tail of the backlog for a moment after restoring.
+        resumeAt = Date.now() + 800
+        if (onScreen) start()
       }
       document.addEventListener("visibilitychange", onVisibility)
       cleanups.push(() => document.removeEventListener("visibilitychange", onVisibility))
@@ -673,7 +684,6 @@ export function StargateView(props: {
       void seedTree()
 
       let stopped = false
-      let stream: AbortController | null = null
       const stopSteps = () => {
         stopped = true
         stream?.abort()
@@ -694,6 +704,11 @@ export function StargateView(props: {
 
       const watchSteps = async () => {
         while (!stopped) {
+          if (document.hidden) {
+            await new Promise((resolve) => setTimeout(resolve, 500))
+            continue
+          }
+
           const controller = new AbortController()
           stream = controller
           let idle: ReturnType<typeof setTimeout> | undefined
@@ -727,7 +742,14 @@ export function StargateView(props: {
               // before they reach the per-session bookkeeping.
               if (!starts && !ends) continue
 
+              // A minimized window can stop the render loop while the event
+              // source keeps delivering. Discard events from that gap instead
+              // of replaying them as one burst when the window returns.
+              const eventCreated = (event as { created?: number }).created
+              if (typeof eventCreated === "number" && Date.now() - eventCreated > 2_500) continue
+              if (Date.now() < resumeAt) continue
               if (!onScreen || document.hidden) continue
+              if (performance.now() - last > 750) continue
 
               const sessionID = "sessionID" in event.data ? event.data.sessionID : undefined
               if (!sessionID) continue
